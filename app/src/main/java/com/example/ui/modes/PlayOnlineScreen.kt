@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.audio.AudioManager
+import com.example.audio.SfxEvent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,7 +68,10 @@ fun PlayOnlineScreen(
                     },
                     navigationIcon = {
                         IconButton(
-                            onClick = onBack,
+                            onClick = {
+                                AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                                onBack()
+                            },
                             modifier = Modifier.testTag("play_online_back_button"),
                         ) {
                             Icon(
@@ -152,7 +157,10 @@ private fun OnlineModeCard(
     )
 
     Surface(
-        onClick = onClick,
+        onClick = {
+            AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+            onClick()
+        },
         interactionSource = interactionSource,
         shape = RoundedCornerShape(18.dp),
         color = Color(0xFF2C1D11).copy(alpha = 0.95f),

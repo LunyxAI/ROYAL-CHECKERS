@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.audio.AudioManager
+import com.example.audio.SfxEvent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,7 +56,10 @@ fun TrainingScreen(
                     },
                     navigationIcon = {
                         IconButton(
-                            onClick = onBack,
+                            onClick = {
+                                AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                                onBack()
+                            },
                             modifier = Modifier.testTag("training_back_button"),
                         ) {
                             Icon(
@@ -125,7 +130,10 @@ fun TrainingScreen(
                         )
                         Spacer(modifier = Modifier.height(24.dp))
                         Button(
-                            onClick = { onOpenComingSoon("Arena de Treinamento") },
+                            onClick = {
+                                AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                                onOpenComingSoon("Arena de Treinamento")
+                            },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFFD4A373),
                                 contentColor = Color(0xFF1E140A),
@@ -144,7 +152,10 @@ fun TrainingScreen(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedButton(
-                            onClick = onBack,
+                            onClick = {
+                                AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                                onBack()
+                            },
                             border = BorderStroke(1.dp, Color(0xFFD4A373).copy(alpha = 0.5f)),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier

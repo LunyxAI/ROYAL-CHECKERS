@@ -78,6 +78,9 @@ class AccountViewModel(
 
     fun updateSettings(
         soundEnabled: Boolean,
+        musicEnabled: Boolean,
+        sfxVolume: Float,
+        musicVolume: Float,
         vibrationEnabled: Boolean,
         notificationsEnabled: Boolean,
     ) {
@@ -85,6 +88,9 @@ class AccountViewModel(
             val result = repository.updateSettings(
                 userId = currentUserId,
                 soundEnabled = soundEnabled,
+                musicEnabled = musicEnabled,
+                sfxVolume = sfxVolume,
+                musicVolume = musicVolume,
                 vibrationEnabled = vibrationEnabled,
                 notificationsEnabled = notificationsEnabled,
             )

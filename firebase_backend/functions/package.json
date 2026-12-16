@@ -1,0 +1,12 @@
+{
+  "name": "royal-checkers-functions",
+  "description": "Server-authoritative Cloud Functions for Royal Checkers economy, roulette, and XP progression.",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "firebase-functions": "^5.1.1"
+  }
+}

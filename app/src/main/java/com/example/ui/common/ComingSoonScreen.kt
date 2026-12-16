@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.audio.AudioManager
+import com.example.audio.SfxEvent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +57,10 @@ fun ComingSoonScreen(
                     },
                     navigationIcon = {
                         IconButton(
-                            onClick = onBack,
+                            onClick = {
+                                AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                                onBack()
+                            },
                             modifier = Modifier.testTag("coming_soon_back_button")
                         ) {
                             Icon(
@@ -136,7 +141,10 @@ fun ComingSoonScreen(
                         )
                         Spacer(modifier = Modifier.height(26.dp))
                         Button(
-                            onClick = onBack,
+                            onClick = {
+                                AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                                onBack()
+                            },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFFD4A373),
                                 contentColor = Color(0xFF1E140A),

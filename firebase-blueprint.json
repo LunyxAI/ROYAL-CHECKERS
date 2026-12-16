@@ -2,153 +2,158 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated player profile, account type, preferences, and game progress.",
+      "description": "Private player account, settings, progression, and virtual coin balance.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the account owner."
-        },
-        "nickname": {
-          "type": "string",
-          "description": "Player chosen nickname (3 to 12 alphanumeric/underscore characters)."
-        },
-        "publicId": {
-          "type": "string",
-          "description": "Unique public player identifier (e.g. RC8K2M4P)."
-        },
-        "accountType": {
-          "type": "string",
-          "enum": ["GOOGLE", "GUEST"],
-          "description": "Authentication provider classification."
-        },
-        "soundEnabled": {
-          "type": "boolean",
-          "description": "Whether board move and capture sound effects are enabled."
-        },
-        "vibrationEnabled": {
-          "type": "boolean",
-          "description": "Whether haptic vibration feedback is enabled."
-        },
-        "notificationsEnabled": {
-          "type": "boolean",
-          "description": "Whether online turn notifications are enabled."
-        },
-        "gamesPlayed": {
-          "type": "integer",
-          "description": "Total matches played."
-        },
-        "wins": {
-          "type": "integer",
-          "description": "Total matches won."
-        },
-        "losses": {
-          "type": "integer",
-          "description": "Total matches lost."
-        },
-        "draws": {
-          "type": "integer",
-          "description": "Total matches drawn."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of account creation (FieldValue.serverTimestamp())."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of last profile update (FieldValue.serverTimestamp())."
-        }
+        "userId": { "type": "string" },
+        "nickname": { "type": "string" },
+        "publicId": { "type": "string" },
+        "accountType": { "type": "string", "enum": ["GOOGLE", "GUEST"] },
+        "soundEnabled": { "type": "boolean" },
+        "vibrationEnabled": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "level": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "coins": { "type": "integer" },
+        "equippedSkinId": { "type": "string" },
+        "avatarPath": { "type": "string" },
+        "gamesPlayed": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "losses": { "type": "integer" },
+        "draws": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "nickname",
-        "publicId",
-        "accountType",
-        "soundEnabled",
-        "vibrationEnabled",
-        "notificationsEnabled",
-        "gamesPlayed",
-        "wins",
-        "losses",
-        "draws",
-        "createdAt",
-        "updatedAt"
+        "userId", "nickname", "publicId", "accountType",
+        "soundEnabled", "vibrationEnabled", "notificationsEnabled",
+        "level", "xp", "coins", "equippedSkinId", "avatarPath",
+        "gamesPlayed", "wins", "losses", "draws", "createdAt", "updatedAt"
       ]
     },
     "PublicPlayerProfile": {
       "title": "PublicPlayerProfile",
-      "description": "Public player card without email or private settings, shared across online modes.",
+      "description": "Public player profile without PII (never contains email or private balances).",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the player."
-        },
-        "nickname": {
-          "type": "string",
-          "description": "Player public nickname (3 to 12 characters)."
-        },
-        "publicId": {
-          "type": "string",
-          "description": "Unique public player identifier."
-        },
-        "accountType": {
-          "type": "string",
-          "enum": ["GOOGLE", "GUEST"],
-          "description": "Account type (GOOGLE or GUEST)."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of creation (FieldValue.serverTimestamp())."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of last update (FieldValue.serverTimestamp())."
-        }
+        "userId": { "type": "string" },
+        "nickname": { "type": "string" },
+        "publicId": { "type": "string" },
+        "accountType": { "type": "string", "enum": ["GOOGLE", "GUEST"] },
+        "level": { "type": "integer" },
+        "equippedSkinId": { "type": "string" },
+        "avatarPath": { "type": "string" },
+        "gamesPlayed": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "onlineStatus": { "type": "string", "enum": ["ONLINE", "IN_GAME", "OFFLINE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "nickname",
-        "publicId",
-        "accountType",
-        "createdAt",
-        "updatedAt"
+        "userId", "nickname", "publicId", "accountType",
+        "level", "equippedSkinId", "avatarPath", "gamesPlayed", "wins",
+        "onlineStatus", "createdAt", "updatedAt"
       ]
     },
     "PublicIdReservation": {
       "title": "PublicIdReservation",
-      "description": "Global uniqueness lock mapping a public player ID to its owner UID.",
+      "description": "Global uniqueness reservation for publicId -> userId.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Firebase Auth UID that claimed this public ID."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of reservation (FieldValue.serverTimestamp())."
-        }
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "createdAt"]
+    },
+    "InventorySkin": {
+      "title": "InventorySkin",
+      "description": "Server-granted unlocked cosmetic skin entry.",
+      "type": "object",
+      "properties": {
+        "source": { "type": "string" },
+        "unlockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["source", "unlockedAt"]
+    },
+    "FriendEntry": {
+      "title": "FriendEntry",
+      "description": "Confirmed friend link in player social list.",
+      "type": "object",
+      "properties": {
+        "nickname": { "type": "string" },
+        "publicId": { "type": "string" },
+        "level": { "type": "integer" },
+        "equippedSkinId": { "type": "string" },
+        "avatarPath": { "type": "string" },
+        "onlineStatus": { "type": "string" },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nickname", "publicId", "level", "equippedSkinId", "avatarPath", "onlineStatus", "addedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request between two authenticated players.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "fromNickname": { "type": "string" },
+        "fromPublicId": { "type": "string" },
+        "fromLevel": { "type": "integer" },
+        "toUid": { "type": "string" },
+        "toNickname": { "type": "string" },
+        "toPublicId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fromUid", "fromNickname", "fromPublicId", "fromLevel",
+        "toUid", "toNickname", "toPublicId", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "RouletteSpinLog": {
+      "title": "RouletteSpinLog",
+      "description": "Immutable server-generated roulette outcome log.",
+      "type": "object",
+      "properties": {
+        "rewardType": { "type": "string" },
+        "rewardLabel": { "type": "string" },
+        "coinsGranted": { "type": "integer" },
+        "skinId": { "type": "string" },
+        "convertedDuplicate": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rewardType", "rewardLabel", "coinsGranted", "skinId", "convertedDuplicate", "createdAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private player profile, preferences, and progress scoped strictly to owner UID."
+      "description": "Private player data. Economic fields are server-authoritative."
+    },
+    "/users/{userId}/inventory/{skinId}": {
+      "schema": { "$ref": "#/entities/InventorySkin" },
+      "description": "Unlocked skins owned by the player (written only by server)."
+    },
+    "/users/{userId}/roulette_logs/{requestId}": {
+      "schema": { "$ref": "#/entities/RouletteSpinLog" },
+      "description": "Immutable roulette reward logs (written only by server)."
+    },
+    "/users/{userId}/friends/{friendUid}": {
+      "schema": { "$ref": "#/entities/FriendEntry" },
+      "description": "Confirmed friends list."
     },
     "/public_profiles/{userId}": {
       "schema": { "$ref": "#/entities/PublicPlayerProfile" },
-      "description": "Public player profile without PII (no email), readable by authenticated players."
+      "description": "Public player profile without PII."
     },
     "/public_ids/{publicId}": {
       "schema": { "$ref": "#/entities/PublicIdReservation" },
-      "description": "Unique public ID reservation documents preventing duplicate IDs."
+      "description": "Unique public ID lock documents."
+    },
+    "/friend_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Pending and resolved friend requests."
     }
   }
 }

@@ -4,40 +4,36 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.PersonOutline
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
+import com.example.audio.AudioManager
+import com.example.audio.SfxEvent
+import com.example.data.catalog.RoyalCatalog
 import com.example.data.model.UserProfile
+import com.example.ui.components.AssetImage
+import com.example.ui.components.RoyalAssetButton
 import com.example.ui.theme.AmberGold
 
 sealed class Screen {
@@ -48,11 +44,17 @@ sealed class Screen {
     data class ComingSoon(val featureTitle: String, val returnTo: Screen = Screen.Menu) : Screen()
     data object Settings : Screen()
     data object DeleteAccount : Screen()
+    data object Profile : Screen()
+    data object Vault : Screen()
+    data object Friends : Screen()
+    data object Store : Screen()
+    data object Roulette : Screen()
 }
 
 @Composable
 fun MenuScreen(
     userProfile: UserProfile?,
+    pendingFriendRequestsCount: Int = 0,
     isSigningIn: Boolean,
     authErrorMessage: String?,
     onDismissAuthError: () -> Unit,
@@ -60,12 +62,19 @@ fun MenuScreen(
     onNavigate: (Screen) -> Unit,
 ) {
     var showGuestInfoDialog by remember { mutableStateOf(false) }
+    var showSignInRequiredDialog by remember { mutableStateOf<String?>(null) }
 
-    Box(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_royal_checkers_menu_1797453229220),
+    val navigateHubFeature: (Screen, String) -> Unit = { target, featureName ->
+        if (userProfile != null) {
+            onNavigate(target)
+        } else {
+            showSignInRequiredDialog = featureName
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AssetImage(
+            assetPath = "backgrounds/bg_lobby_classic_wood.jpg",
             contentDescription = "Fundo do Menu Royal Checkers",
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
@@ -77,9 +86,9 @@ fun MenuScreen(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.55f),
-                            Color.Black.copy(alpha = 0.25f),
-                            Color.Black.copy(alpha = 0.78f),
+                            Color.Black.copy(alpha = 0.60f),
+                            Color.Black.copy(alpha = 0.22f),
+                            Color.Black.copy(alpha = 0.82f),
                         )
                     )
                 )
@@ -88,17 +97,25 @@ fun MenuScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Top Title + Active Player Badge (if signed in)
+            // Top Title + Clickable Player Profile Header
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
+                if (userProfile != null) {
+                    TopPlayerProfileBadge(
+                        profile = userProfile,
+                        onClick = { onNavigate(Screen.Profile) },
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
                 Text(
                     text = "ROYAL CHECKERS",
                     style = MaterialTheme.typography.headlineLarge,
@@ -107,59 +124,24 @@ fun MenuScreen(
                     letterSpacing = 3.sp,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "EDIÇÃO CLÁSSICA",
                     style = MaterialTheme.typography.labelMedium,
                     color = AmberGold,
                     letterSpacing = 2.sp,
                 )
-
-                if (userProfile != null) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF1E140A).copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.5f)),
-                        shadowElevation = 6.dp,
-                        modifier = Modifier.testTag("menu_player_badge"),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = userProfile.nickname,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFF4E8D1),
-                            )
-                            Text(
-                                text = "•",
-                                color = AmberGold,
-                            )
-                            Text(
-                                text = userProfile.publicId,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AmberGold,
-                                letterSpacing = 1.sp,
-                            )
-                        }
-                    }
-                }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Menu Options
+            // Middle / Main Vertical Menu Stack
             Column(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(11.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (authErrorMessage != null) {
                     Surface(
@@ -168,10 +150,10 @@ fun MenuScreen(
                         border = BorderStroke(1.dp, Color(0xFFFF8A80).copy(alpha = 0.6f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 4.dp),
+                            .padding(bottom = 2.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -191,50 +173,117 @@ fun MenuScreen(
                     }
                 }
 
-                // Auth entry options when disconnected
                 if (userProfile == null) {
-                    ReferenceMenuItem(
+                    RoyalAssetButton(
                         text = if (isSigningIn) "CONECTANDO..." else "ENTRAR COM GOOGLE",
-                        icon = Icons.AutoMirrored.Filled.Login,
+                        iconAsset = "ui/icons/ic_google.png",
                         enabled = !isSigningIn,
                         testTag = "btn_google_sign_in",
+                        modifier = Modifier
+                            .widthIn(min = 260.dp, max = 315.dp)
+                            .fillMaxWidth(0.86f)
+                            .height(50.dp),
                         onClick = onGoogleSignInClick,
                     )
-                    ReferenceMenuItem(
+                    RoyalAssetButton(
                         text = "JOGAR COMO CONVIDADO",
-                        icon = Icons.Default.PersonOutline,
+                        iconAsset = "ui/icons/ic_guest.png",
                         enabled = !isSigningIn,
                         testTag = "btn_play_guest",
+                        modifier = Modifier
+                            .widthIn(min = 260.dp, max = 315.dp)
+                            .fillMaxWidth(0.86f)
+                            .height(50.dp),
                         onClick = { showGuestInfoDialog = true },
                     )
                 }
 
-                // Primary Play button above JOGAR CAMPEONATO
-                PrimaryPlayButton(
+                // Highlighted JOGAR above JOGAR CAMPEONATO
+                RoyalAssetButton(
+                    text = "JOGAR",
+                    iconAsset = "ui/icons/ic_checker_gold.png",
+                    isPrimaryGold = true,
                     enabled = !isSigningIn,
+                    testTag = "btn_play_main",
+                    modifier = Modifier
+                        .widthIn(min = 280.dp, max = 335.dp)
+                        .fillMaxWidth(0.92f)
+                        .height(64.dp),
                     onClick = { onNavigate(Screen.PlayOnline) },
                 )
 
-                ReferenceMenuItem(
+                RoyalAssetButton(
                     text = "JOGAR CAMPEONATO",
-                    icon = Icons.Default.EmojiEvents,
+                    iconAsset = "ui/icons/ic_trophy.png",
                     enabled = !isSigningIn,
                     testTag = "btn_championship",
+                    modifier = Modifier
+                        .widthIn(min = 260.dp, max = 315.dp)
+                        .fillMaxWidth(0.86f)
+                        .height(50.dp),
                     onClick = { onNavigate(Screen.Championship) },
                 )
-                ReferenceMenuItem(
+
+                RoyalAssetButton(
                     text = "TREINAR",
-                    icon = Icons.Default.School,
+                    iconAsset = "ui/icons/ic_train.png",
                     enabled = !isSigningIn,
                     testTag = "btn_training",
+                    modifier = Modifier
+                        .widthIn(min = 260.dp, max = 315.dp)
+                        .fillMaxWidth(0.86f)
+                        .height(50.dp),
                     onClick = { onNavigate(Screen.Training) },
                 )
-                ReferenceMenuItem(
+
+                RoyalAssetButton(
                     text = "CONFIGURAÇÕES",
-                    icon = Icons.Default.Settings,
+                    iconAsset = "ui/icons/ic_settings.png",
                     enabled = !isSigningIn,
                     testTag = "btn_settings",
+                    modifier = Modifier
+                        .widthIn(min = 260.dp, max = 315.dp)
+                        .fillMaxWidth(0.86f)
+                        .height(50.dp),
                     onClick = { onNavigate(Screen.Settings) },
+                )
+            }
+
+            // Discreet Secondary Bottom Navigation Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 460.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SecondaryLobbyTab(
+                    label = "Cofre",
+                    iconAsset = "ui/icons/ic_vault.png",
+                    testTag = "nav_tab_vault",
+                    modifier = Modifier.weight(1f),
+                    onClick = { navigateHubFeature(Screen.Vault, "Cofre de Skins") },
+                )
+                SecondaryLobbyTab(
+                    label = "Amigos",
+                    iconAsset = "ui/icons/ic_friends.png",
+                    badgeCount = pendingFriendRequestsCount,
+                    testTag = "nav_tab_friends",
+                    modifier = Modifier.weight(1f),
+                    onClick = { navigateHubFeature(Screen.Friends, "Amigos") },
+                )
+                SecondaryLobbyTab(
+                    label = "Loja",
+                    iconAsset = "ui/icons/ic_store.png",
+                    testTag = "nav_tab_store",
+                    modifier = Modifier.weight(1f),
+                    onClick = { navigateHubFeature(Screen.Store, "Loja Real") },
+                )
+                SecondaryLobbyTab(
+                    label = "Roleta",
+                    iconAsset = "ui/icons/ic_roulette.png",
+                    testTag = "nav_tab_roulette",
+                    modifier = Modifier.weight(1f),
+                    onClick = { navigateHubFeature(Screen.Roulette, "Roleta Real") },
                 )
             }
         }
@@ -255,7 +304,7 @@ fun MenuScreen(
             },
             text = {
                 Text(
-                    text = "O acesso com Firebase Authentication Anonymous depende da ativação manual do provedor \"Anônimo\" no Console do Firebase (Authentication > Sign-in method).\n\nEnquanto isso, você já pode entrar com sua conta Google para criar seu nickname e ID público único."
+                    text = "O acesso com Firebase Authentication Anonymous depende da ativação manual do provedor \"Anônimo\" no Console do Firebase (Authentication > Sign-in method).\n\nEnquanto isso, você já pode entrar com sua conta Google para criar seu nickname, ID público único e acessar Cofre, Loja e Roleta."
                 )
             },
             confirmButton = {
@@ -283,69 +332,156 @@ fun MenuScreen(
             },
         )
     }
+
+    if (showSignInRequiredDialog != null) {
+        AlertDialog(
+            onDismissRequest = { showSignInRequiredDialog = null },
+            containerColor = Color(0xFF2C1D11),
+            titleContentColor = Color(0xFFF4E8D1),
+            textContentColor = Color(0xFFD4A373),
+            title = {
+                Text(
+                    text = showSignInRequiredDialog?.uppercase() ?: "CONTA NECESSÁRIA",
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                )
+            },
+            text = {
+                Text(
+                    text = "Entre com sua conta Google para salvar seu progresso, abrir o Cofre de skins, adicionar amigos, comprar na Loja e girar a Roleta Real."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showSignInRequiredDialog = null
+                        onGoogleSignInClick()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFD4A373),
+                        contentColor = Color(0xFF1E140A),
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("ENTRAR COM GOOGLE", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showSignInRequiredDialog = null },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("FECHAR", color = Color(0xFFF4E8D1))
+                }
+            },
+        )
+    }
 }
 
 @Composable
-private fun PrimaryPlayButton(
-    enabled: Boolean,
+private fun TopPlayerProfileBadge(
+    profile: UserProfile,
     onClick: () -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "primary_play_button_scale",
-    )
+    val xpNeeded = RoyalCatalog.xpForNextLevel(profile.level).coerceAtLeast(1L)
+    val xpProgress = (profile.xp.toFloat() / xpNeeded.toFloat()).coerceIn(0f, 1f)
 
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFD4A373),
-        border = BorderStroke(1.5.dp, Color(0xFFF4E8D1).copy(alpha = 0.7f)),
-        shadowElevation = 10.dp,
+    Box(
         modifier = Modifier
-            .widthIn(min = 280.dp, max = 330.dp)
-            .fillMaxWidth(0.9f)
-            .height(64.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .testTag("btn_play_main"),
+            .fillMaxWidth()
+            .widthIn(max = 460.dp)
+            .heightIn(min = 56.dp)
+            .clickable(onClick = {
+                AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                onClick()
+            })
+            .testTag("menu_player_badge"),
     ) {
-        Box(
+        AssetImage(
+            assetPath = "ui/frames/frame_card_mahogany.png",
+            contentDescription = null,
+            modifier = Modifier.matchParentSize(),
+            contentScale = ContentScale.FillBounds,
+        )
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            Color(0xFFC5905C),
-                            Color(0xFFD8A979),
-                            Color(0xFFE6BE91),
-                        )
-                    )
-                )
-                .padding(horizontal = 20.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
-                modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.weight(1f),
             ) {
-                CheckerPieceEmblem(modifier = Modifier.size(30.dp))
+                Box(
+                    modifier = Modifier.size(40.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AssetImage(
+                        assetPath = profile.avatarPath.ifBlank { RoyalCatalog.defaultAvatars.first() },
+                        contentDescription = "Avatar do jogador",
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape),
+                        contentScale = ContentScale.Crop,
+                    )
+                    AssetImage(
+                        assetPath = "ui/frames/frame_avatar_gold.png",
+                        contentDescription = null,
+                        modifier = Modifier.matchParentSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = profile.nickname,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFF4E8D1),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "Nv.${profile.level}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = AmberGold,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                    LinearProgressIndicator(
+                        progress = { xpProgress },
+                        color = AmberGold,
+                        trackColor = Color(0xFF140C06),
+                        modifier = Modifier
+                            .fillMaxWidth(0.78f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.padding(start = 8.dp),
+            ) {
+                AssetImage(
+                    assetPath = "ui/icons/ic_coin_royal.png",
+                    contentDescription = "Moedas",
+                    modifier = Modifier.size(20.dp),
+                )
                 Text(
-                    text = "JOGAR",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = profile.coins.toString(),
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF1E140A),
-                    letterSpacing = 2.2.sp,
-                    textAlign = TextAlign.End,
+                    color = Color(0xFFF4E8D1),
                 )
             }
         }
@@ -353,101 +489,86 @@ private fun PrimaryPlayButton(
 }
 
 @Composable
-private fun CheckerPieceEmblem(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val radius = size.minDimension / 2f
-        val center = Offset(size.width / 2f, size.height / 2f)
-
-        // Outer dark mahogany checker piece body
-        drawCircle(
-            color = Color(0xFF2C1D11),
-            radius = radius,
-            center = center,
-        )
-        // Outer metallic rim
-        drawCircle(
-            color = Color(0xFF1E140A),
-            radius = radius - 1.dp.toPx(),
-            center = center,
-            style = Stroke(width = 2.dp.toPx()),
-        )
-        // Inner carved concentric rings typical of classic checker pieces
-        drawCircle(
-            color = Color(0xFFD4A373),
-            radius = radius * 0.68f,
-            center = center,
-            style = Stroke(width = 1.6.dp.toPx()),
-        )
-        drawCircle(
-            color = Color(0xFFD4A373).copy(alpha = 0.75f),
-            radius = radius * 0.42f,
-            center = center,
-            style = Stroke(width = 1.4.dp.toPx()),
-        )
-        drawCircle(
-            color = Color(0xFFD4A373),
-            radius = radius * 0.16f,
-            center = center,
-        )
-    }
-}
-
-@Composable
-fun ReferenceMenuItem(
-    text: String,
-    icon: ImageVector,
-    enabled: Boolean = true,
+private fun SecondaryLobbyTab(
+    label: String,
+    iconAsset: String,
+    badgeCount: Int = 0,
     testTag: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "menu_item_scale",
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "secondary_tab_scale",
     )
 
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF1E140A).copy(alpha = 0.88f),
-        border = BorderStroke(1.dp, Color(0xFFD4A373).copy(alpha = 0.35f)),
-        shadowElevation = 6.dp,
-        modifier = Modifier
-            .widthIn(min = 260.dp, max = 310.dp)
-            .fillMaxWidth(0.84f)
-            .height(50.dp)
+    Box(
+        modifier = modifier
+            .heightIn(min = 56.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .testTag(testTag),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color(0xFFD4A373),
-                modifier = Modifier.size(20.dp),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                    onClick()
+                },
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            .testTag(testTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        AssetImage(
+            assetPath = "ui/buttons/btn_nav_tab_wood.png",
+            contentDescription = null,
+            modifier = Modifier.matchParentSize(),
+            contentScale = ContentScale.FillBounds,
+        )
+        Column(
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box {
+                AssetImage(
+                    assetPath = iconAsset,
+                    contentDescription = label,
+                    modifier = Modifier.size(22.dp),
+                )
+                if (badgeCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 6.dp, y = (-4).dp)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFC62828)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (badgeCount > 9) "9+" else badgeCount.toString(),
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = text,
-                style = MaterialTheme.typography.titleSmall,
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFD4A373),
-                letterSpacing = 1.2.sp,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

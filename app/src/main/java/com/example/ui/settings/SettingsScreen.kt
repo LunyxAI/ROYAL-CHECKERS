@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.*
@@ -26,22 +27,44 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.audio.AudioManager
+import com.example.audio.SfxEvent
 import com.example.data.model.AccountType
 import com.example.data.model.UserProfile
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     userProfile: UserProfile?,
     soundEnabled: Boolean,
+    musicEnabled: Boolean,
+    sfxVolume: Float,
+    musicVolume: Float,
     vibrationEnabled: Boolean,
     notificationsEnabled: Boolean,
-    onSettingsChanged: (sound: Boolean, vibration: Boolean, notifications: Boolean) -> Unit,
+    onSettingsChanged: (
+        sound: Boolean,
+        music: Boolean,
+        sfxVolume: Float,
+        musicVolume: Float,
+        vibration: Boolean,
+        notifications: Boolean,
+    ) -> Unit,
+    onLiveAudioPreview: (
+        sound: Boolean,
+        music: Boolean,
+        sfxVolume: Float,
+        musicVolume: Float,
+    ) -> Unit = { _, _, _, _ -> },
     onSignOut: () -> Unit,
     onRequestDeleteAccount: () -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler { onBack() }
+
+    var draftSfxVol by remember(sfxVolume) { mutableFloatStateOf(sfxVolume.coerceIn(0f, 1f)) }
+    var draftMusicVol by remember(musicVolume) { mutableFloatStateOf(musicVolume.coerceIn(0f, 1f)) }
 
     Box(
         modifier = Modifier
@@ -69,7 +92,10 @@ fun SettingsScreen(
                     },
                     navigationIcon = {
                         IconButton(
-                            onClick = onBack,
+                            onClick = {
+                                AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                                onBack()
+                            },
                             modifier = Modifier.testTag("settings_back_button"),
                         ) {
                             Icon(
@@ -101,8 +127,14 @@ fun SettingsScreen(
                 // Account Section ("MINHA CONTA")
                 AccountSectionCard(
                     userProfile = userProfile,
-                    onSignOut = onSignOut,
-                    onRequestDeleteAccount = onRequestDeleteAccount,
+                    onSignOut = {
+                        AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                        onSignOut()
+                    },
+                    onRequestDeleteAccount = {
+                        AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                        onRequestDeleteAccount()
+                    },
                 )
 
                 Text(
@@ -114,13 +146,73 @@ fun SettingsScreen(
                     modifier = Modifier.padding(top = 4.dp, start = 4.dp),
                 )
 
-                SettingCard(
+                AudioSettingCard(
                     title = "EFEITOS SONOROS",
                     subtitle = "Sons de movimento e captura de peças",
                     icon = Icons.AutoMirrored.Filled.VolumeUp,
                     checked = soundEnabled,
+                    volume = draftSfxVol,
+                    switchTestTag = "settings_sfx_switch",
+                    sliderTestTag = "settings_sfx_slider",
                     onCheckedChange = { newVal ->
-                        onSettingsChanged(newVal, vibrationEnabled, notificationsEnabled)
+                        AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                        onSettingsChanged(
+                            newVal,
+                            musicEnabled,
+                            draftSfxVol,
+                            draftMusicVol,
+                            vibrationEnabled,
+                            notificationsEnabled,
+                        )
+                    },
+                    onVolumeChange = { newVol ->
+                        draftSfxVol = newVol
+                        onLiveAudioPreview(soundEnabled, musicEnabled, newVol, draftMusicVol)
+                    },
+                    onVolumeChangeFinished = {
+                        onSettingsChanged(
+                            soundEnabled,
+                            musicEnabled,
+                            draftSfxVol,
+                            draftMusicVol,
+                            vibrationEnabled,
+                            notificationsEnabled,
+                        )
+                    },
+                )
+
+                AudioSettingCard(
+                    title = "MÚSICA",
+                    subtitle = "Trilha sonora clássica do salão e das partidas",
+                    icon = Icons.Default.MusicNote,
+                    checked = musicEnabled,
+                    volume = draftMusicVol,
+                    switchTestTag = "settings_music_switch",
+                    sliderTestTag = "settings_music_slider",
+                    onCheckedChange = { newVal ->
+                        AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                        onSettingsChanged(
+                            soundEnabled,
+                            newVal,
+                            draftSfxVol,
+                            draftMusicVol,
+                            vibrationEnabled,
+                            notificationsEnabled,
+                        )
+                    },
+                    onVolumeChange = { newVol ->
+                        draftMusicVol = newVol
+                        onLiveAudioPreview(soundEnabled, musicEnabled, draftSfxVol, newVol)
+                    },
+                    onVolumeChangeFinished = {
+                        onSettingsChanged(
+                            soundEnabled,
+                            musicEnabled,
+                            draftSfxVol,
+                            draftMusicVol,
+                            vibrationEnabled,
+                            notificationsEnabled,
+                        )
                     },
                 )
 
@@ -130,7 +222,15 @@ fun SettingsScreen(
                     icon = Icons.Default.Vibration,
                     checked = vibrationEnabled,
                     onCheckedChange = { newVal ->
-                        onSettingsChanged(soundEnabled, newVal, notificationsEnabled)
+                        AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                        onSettingsChanged(
+                            soundEnabled,
+                            musicEnabled,
+                            draftSfxVol,
+                            draftMusicVol,
+                            newVal,
+                            notificationsEnabled,
+                        )
                     },
                 )
 
@@ -140,7 +240,15 @@ fun SettingsScreen(
                     icon = Icons.Default.Notifications,
                     checked = notificationsEnabled,
                     onCheckedChange = { newVal ->
-                        onSettingsChanged(soundEnabled, vibrationEnabled, newVal)
+                        AudioManager.playSfx(SfxEvent.BUTTON_CLICK)
+                        onSettingsChanged(
+                            soundEnabled,
+                            musicEnabled,
+                            draftSfxVol,
+                            draftMusicVol,
+                            vibrationEnabled,
+                            newVal,
+                        )
                     },
                 )
 
@@ -332,6 +440,127 @@ private fun AccountSectionCard(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioSettingCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    checked: Boolean,
+    volume: Float,
+    switchTestTag: String,
+    sliderTestTag: String,
+    onCheckedChange: (Boolean) -> Unit,
+    onVolumeChange: (Float) -> Unit,
+    onVolumeChangeFinished: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFF2C1D11).copy(alpha = 0.9f),
+        border = BorderStroke(1.dp, Color(0xFFD4A373).copy(alpha = 0.25f)),
+        shadowElevation = 8.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF3E2723),
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = Color(0xFFD4A373),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFF4E8D1),
+                            letterSpacing = 1.sp,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFD4A373).copy(alpha = 0.8f),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    modifier = Modifier.testTag(switchTestTag),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color(0xFF1E140A),
+                        checkedTrackColor = Color(0xFFD4A373),
+                        uncheckedThumbColor = Color(0xFF6B584C),
+                        uncheckedTrackColor = Color(0xFF3E2723),
+                    ),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Volume",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFFD4A373).copy(alpha = if (checked) 0.9f else 0.45f),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Slider(
+                    value = volume,
+                    onValueChange = onVolumeChange,
+                    onValueChangeFinished = onVolumeChangeFinished,
+                    enabled = checked,
+                    valueRange = 0f..1f,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag(sliderTestTag),
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(0xFFD4A373),
+                        activeTrackColor = Color(0xFFD4A373),
+                        inactiveTrackColor = Color(0xFF3E2723),
+                        disabledThumbColor = Color(0xFF6B584C),
+                        disabledActiveTrackColor = Color(0xFF5A4535),
+                        disabledInactiveTrackColor = Color(0xFF28190E),
+                    ),
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "${(volume * 100f).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (checked) Color(0xFFF4E8D1) else Color(0xFF6B584C),
+                    modifier = Modifier.widthIn(min = 38.dp),
+                )
             }
         }
     }

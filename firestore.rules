@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Global safety net: default deny everything
+    // Global safety net
     match /{document=**} {
       allow read, write: if false;
     }
@@ -42,6 +42,20 @@ service cloud.firestore {
       return accountType is string && (accountType == 'GOOGLE' || accountType == 'GUEST');
     }
 
+    function isValidSkinId(skinId) {
+      return skinId is string && skinId.size() >= 6 && skinId.size() <= 20 && skinId.matches('^skin_[0-9]{2}$');
+    }
+
+    function isValidAvatarPath(avatarPath) {
+      return avatarPath is string && avatarPath.size() >= 10 && avatarPath.size() <= 250;
+    }
+
+    function isStarterOrOwnedSkin(userId, skinId) {
+      return skinId == 'skin_01' ||
+             skinId == 'skin_02' ||
+             exists(/databases/$(database)/documents/users/$(userId)/inventory/$(skinId));
+    }
+
     function isValidUserProfile(data) {
       return data.userId is string &&
              isValidId(data.userId) &&
@@ -49,8 +63,16 @@ service cloud.firestore {
              isValidPublicId(data.publicId) &&
              isValidAccountType(data.accountType) &&
              data.soundEnabled is bool &&
+             (!('musicEnabled' in data) || data.musicEnabled is bool) &&
+             (!('sfxVolume' in data) || (data.sfxVolume is number && data.sfxVolume >= 0 && data.sfxVolume <= 1)) &&
+             (!('musicVolume' in data) || (data.musicVolume is number && data.musicVolume >= 0 && data.musicVolume <= 1)) &&
              data.vibrationEnabled is bool &&
              data.notificationsEnabled is bool &&
+             data.level is int && data.level >= 1 &&
+             data.xp is int && data.xp >= 0 &&
+             data.coins is int && data.coins >= 0 &&
+             isValidSkinId(data.equippedSkinId) &&
+             isValidAvatarPath(data.avatarPath) &&
              data.gamesPlayed is int && data.gamesPlayed >= 0 &&
              data.wins is int && data.wins >= 0 &&
              data.losses is int && data.losses >= 0 &&
@@ -65,6 +87,36 @@ service cloud.firestore {
              isValidNickname(data.nickname) &&
              isValidPublicId(data.publicId) &&
              isValidAccountType(data.accountType) &&
+             data.level is int && data.level >= 1 &&
+             isValidSkinId(data.equippedSkinId) &&
+             isValidAvatarPath(data.avatarPath) &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 &&
+             data.wins is int && data.wins >= 0 &&
+             data.onlineStatus is string && data.onlineStatus in ['ONLINE', 'IN_GAME', 'OFFLINE'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFriendEntry(data) {
+      return isValidNickname(data.nickname) &&
+             isValidPublicId(data.publicId) &&
+             data.level is int && data.level >= 1 &&
+             isValidSkinId(data.equippedSkinId) &&
+             isValidAvatarPath(data.avatarPath) &&
+             data.onlineStatus is string && data.onlineStatus.size() <= 20 &&
+             data.addedAt is timestamp && data.addedAt <= request.time;
+    }
+
+    function isValidFriendRequest(data) {
+      return isValidId(data.fromUid) &&
+             isValidNickname(data.fromNickname) &&
+             isValidPublicId(data.fromPublicId) &&
+             data.fromLevel is int && data.fromLevel >= 1 &&
+             isValidId(data.toUid) &&
+             isValidNickname(data.toNickname) &&
+             isValidPublicId(data.toPublicId) &&
+             data.fromUid != data.toUid &&
+             data.status is string && data.status in ['PENDING', 'ACCEPTED', 'DECLINED'] &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -73,18 +125,30 @@ service cloud.firestore {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if false;
 
+      // Initial onboarding creation: server-sensitive fields forced to safe defaults
       allow create: if isOwner(userId) &&
                        isValidId(userId) &&
                        incoming().userId == request.auth.uid &&
+                       incoming().level == 1 &&
+                       incoming().xp == 0 &&
+                       incoming().coins == 300 &&
+                       incoming().equippedSkinId == 'skin_01' &&
+                       incoming().gamesPlayed == 0 &&
+                       incoming().wins == 0 &&
+                       incoming().losses == 0 &&
+                       incoming().draws == 0 &&
                        incoming().keys().hasAll([
                          'userId', 'nickname', 'publicId', 'accountType',
                          'soundEnabled', 'vibrationEnabled', 'notificationsEnabled',
+                         'level', 'xp', 'coins', 'equippedSkinId', 'avatarPath',
                          'gamesPlayed', 'wins', 'losses', 'draws',
                          'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
                          'userId', 'nickname', 'publicId', 'accountType',
-                         'soundEnabled', 'vibrationEnabled', 'notificationsEnabled',
+                         'soundEnabled', 'musicEnabled', 'sfxVolume', 'musicVolume',
+                         'vibrationEnabled', 'notificationsEnabled',
+                         'level', 'xp', 'coins', 'equippedSkinId', 'avatarPath',
                          'gamesPlayed', 'wins', 'losses', 'draws',
                          'createdAt', 'updatedAt'
                        ]) &&
@@ -92,37 +156,109 @@ service cloud.firestore {
                        existsAfter(/databases/$(database)/documents/public_profiles/$(userId)) &&
                        existsAfter(/databases/$(database)/documents/public_ids/$(incoming().publicId));
 
+      // Client updates NEVER allowed to modify coins, xp, level, or match stats
       allow update: if isOwner(userId) &&
                        isValidId(userId) &&
                        isValidUserProfile(incoming()) &&
                        incoming().userId == existing().userId &&
                        incoming().publicId == existing().publicId &&
                        incoming().accountType == existing().accountType &&
+                       incoming().level == existing().level &&
+                       incoming().xp == existing().xp &&
+                       incoming().coins == existing().coins &&
+                       incoming().gamesPlayed == existing().gamesPlayed &&
+                       incoming().wins == existing().wins &&
+                       incoming().losses == existing().losses &&
+                       incoming().draws == existing().draws &&
                        incoming().createdAt == existing().createdAt &&
                        (
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'soundEnabled', 'vibrationEnabled', 'notificationsEnabled', 'updatedAt'
+                           'soundEnabled', 'musicEnabled', 'sfxVolume', 'musicVolume',
+                           'vibrationEnabled', 'notificationsEnabled', 'updatedAt'
                          ]) ||
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'nickname', 'updatedAt'
-                         ])
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'avatarPath', 'updatedAt'
+                         ]) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['equippedSkinId', 'updatedAt']) &&
+                           isStarterOrOwnedSkin(userId, incoming().equippedSkinId)
+                         )
                        );
 
       allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Server-authoritative subcollections (client read-only + delete on account removal)
+      match /inventory/{skinId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if false;
+        allow delete: if isOwner(userId);
+      }
+
+      match /roulette_logs/{requestId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if false;
+        allow delete: if isOwner(userId);
+      }
+
+      match /transactions/{txId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if false;
+        allow delete: if isOwner(userId);
+      }
+
+      match /achievements/{achievementId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if false;
+        allow delete: if isOwner(userId);
+      }
+
+      match /recent_opponents/{opponentUid} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if false;
+        allow delete: if isOwner(userId);
+      }
+
+      match /friends/{friendUid} {
+        allow get, list: if isOwner(userId);
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(friendUid) &&
+                         userId != friendUid &&
+                         (request.auth.uid == userId || request.auth.uid == friendUid) &&
+                         incoming().keys().hasAll(['nickname', 'publicId', 'level', 'equippedSkinId', 'avatarPath', 'onlineStatus', 'addedAt']) &&
+                         incoming().keys().hasOnly(['nickname', 'publicId', 'level', 'equippedSkinId', 'avatarPath', 'onlineStatus', 'addedAt']) &&
+                         isValidFriendEntry(incoming());
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(friendUid) &&
+                         (request.auth.uid == userId || request.auth.uid == friendUid);
+      }
     }
 
     match /public_profiles/{userId} {
       allow get: if isSignedIn() && isValidId(userId);
-      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() &&
+                     request.query.limit != null &&
+                     request.query.limit <= 10;
 
       allow create: if isOwner(userId) &&
                        isValidId(userId) &&
                        incoming().userId == request.auth.uid &&
+                       incoming().level == 1 &&
+                       incoming().equippedSkinId == 'skin_01' &&
+                       incoming().gamesPlayed == 0 &&
+                       incoming().wins == 0 &&
                        incoming().keys().hasAll([
-                         'userId', 'nickname', 'publicId', 'accountType', 'createdAt', 'updatedAt'
+                         'userId', 'nickname', 'publicId', 'accountType',
+                         'level', 'equippedSkinId', 'avatarPath',
+                         'gamesPlayed', 'wins', 'onlineStatus', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
-                         'userId', 'nickname', 'publicId', 'accountType', 'createdAt', 'updatedAt'
+                         'userId', 'nickname', 'publicId', 'accountType',
+                         'level', 'equippedSkinId', 'avatarPath',
+                         'gamesPlayed', 'wins', 'onlineStatus', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidPublicProfile(incoming()) &&
                        existsAfter(/databases/$(database)/documents/public_ids/$(incoming().publicId));
@@ -133,10 +269,19 @@ service cloud.firestore {
                        incoming().userId == existing().userId &&
                        incoming().publicId == existing().publicId &&
                        incoming().accountType == existing().accountType &&
+                       incoming().level == existing().level &&
+                       incoming().gamesPlayed == existing().gamesPlayed &&
+                       incoming().wins == existing().wins &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly([
-                         'nickname', 'updatedAt'
-                       ]);
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['avatarPath', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['onlineStatus', 'updatedAt']) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['equippedSkinId', 'updatedAt']) &&
+                           isStarterOrOwnedSkin(userId, incoming().equippedSkinId)
+                         )
+                       );
 
       allow delete: if isOwner(userId) && isValidId(userId);
     }
@@ -156,6 +301,56 @@ service cloud.firestore {
 
       allow update: if false;
       allow delete: if isSignedIn() && isValidPublicId(publicId) && existing().userId == request.auth.uid;
+    }
+
+    match /friend_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) &&
+                    (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       incoming().fromUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll([
+                         'fromUid', 'fromNickname', 'fromPublicId', 'fromLevel',
+                         'toUid', 'toNickname', 'toPublicId', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'fromUid', 'fromNickname', 'fromPublicId', 'fromLevel',
+                         'toUid', 'toNickname', 'toPublicId', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidFriendRequest(incoming()) &&
+                       exists(/databases/$(database)/documents/public_profiles/$(incoming().toUid));
+
+      allow update: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       existing().toUid == request.auth.uid &&
+                       existing().status == 'PENDING' &&
+                       incoming().status in ['ACCEPTED', 'DECLINED'] &&
+                       incoming().fromUid == existing().fromUid &&
+                       incoming().toUid == existing().toUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidFriendRequest(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(requestId) &&
+                       (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // Read-only public catalogs (managed by server/admin)
+    match /catalog_skins/{skinId} {
+      allow get, list: if isSignedIn();
+      allow write: if false;
+    }
+    match /catalog_store_offers/{offerId} {
+      allow get, list: if isSignedIn();
+      allow write: if false;
+    }
+    match /catalog_roulette/{wheelId} {
+      allow get, list: if isSignedIn();
+      allow write: if false;
     }
   }
 }
