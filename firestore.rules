@@ -1,0 +1,161 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPublicId(publicId) {
+      return publicId is string && publicId.size() == 8 && publicId.matches('^RC[A-Z0-9]{6}$');
+    }
+
+    function isValidNickname(nickname) {
+      return nickname is string &&
+             nickname.size() >= 3 &&
+             nickname.size() <= 12 &&
+             nickname.matches('^[a-zA-Z0-9_]{3,12}$');
+    }
+
+    function isValidAccountType(accountType) {
+      return accountType is string && (accountType == 'GOOGLE' || accountType == 'GUEST');
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             isValidId(data.userId) &&
+             isValidNickname(data.nickname) &&
+             isValidPublicId(data.publicId) &&
+             isValidAccountType(data.accountType) &&
+             data.soundEnabled is bool &&
+             data.vibrationEnabled is bool &&
+             data.notificationsEnabled is bool &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 &&
+             data.wins is int && data.wins >= 0 &&
+             data.losses is int && data.losses >= 0 &&
+             data.draws is int && data.draws >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string &&
+             isValidId(data.userId) &&
+             isValidNickname(data.nickname) &&
+             isValidPublicId(data.publicId) &&
+             isValidAccountType(data.accountType) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'nickname', 'publicId', 'accountType',
+                         'soundEnabled', 'vibrationEnabled', 'notificationsEnabled',
+                         'gamesPlayed', 'wins', 'losses', 'draws',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'nickname', 'publicId', 'accountType',
+                         'soundEnabled', 'vibrationEnabled', 'notificationsEnabled',
+                         'gamesPlayed', 'wins', 'losses', 'draws',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming()) &&
+                       existsAfter(/databases/$(database)/documents/public_profiles/$(userId)) &&
+                       existsAfter(/databases/$(database)/documents/public_ids/$(incoming().publicId));
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().publicId == existing().publicId &&
+                       incoming().accountType == existing().accountType &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'soundEnabled', 'vibrationEnabled', 'notificationsEnabled', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'nickname', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'nickname', 'publicId', 'accountType', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'nickname', 'publicId', 'accountType', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPublicProfile(incoming()) &&
+                       existsAfter(/databases/$(database)/documents/public_ids/$(incoming().publicId));
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPublicProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().publicId == existing().publicId &&
+                       incoming().accountType == existing().accountType &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'nickname', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    match /public_ids/{publicId} {
+      allow get: if isSignedIn() && isValidPublicId(publicId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidPublicId(publicId) &&
+                       !exists(/databases/$(database)/documents/public_ids/$(publicId)) &&
+                       incoming().keys().hasAll(['userId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'createdAt']) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidPublicId(publicId) && existing().userId == request.auth.uid;
+    }
+  }
+}

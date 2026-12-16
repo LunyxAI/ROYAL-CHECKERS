@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile, account type, preferences, and game progress.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Player chosen nickname (3 to 12 alphanumeric/underscore characters)."
+        },
+        "publicId": {
+          "type": "string",
+          "description": "Unique public player identifier (e.g. RC8K2M4P)."
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["GOOGLE", "GUEST"],
+          "description": "Authentication provider classification."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Whether board move and capture sound effects are enabled."
+        },
+        "vibrationEnabled": {
+          "type": "boolean",
+          "description": "Whether haptic vibration feedback is enabled."
+        },
+        "notificationsEnabled": {
+          "type": "boolean",
+          "description": "Whether online turn notifications are enabled."
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total matches played."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total matches won."
+        },
+        "losses": {
+          "type": "integer",
+          "description": "Total matches lost."
+        },
+        "draws": {
+          "type": "integer",
+          "description": "Total matches drawn."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "nickname",
+        "publicId",
+        "accountType",
+        "soundEnabled",
+        "vibrationEnabled",
+        "notificationsEnabled",
+        "gamesPlayed",
+        "wins",
+        "losses",
+        "draws",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicPlayerProfile": {
+      "title": "PublicPlayerProfile",
+      "description": "Public player card without email or private settings, shared across online modes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player."
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Player public nickname (3 to 12 characters)."
+        },
+        "publicId": {
+          "type": "string",
+          "description": "Unique public player identifier."
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["GOOGLE", "GUEST"],
+          "description": "Account type (GOOGLE or GUEST)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "nickname",
+        "publicId",
+        "accountType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicIdReservation": {
+      "title": "PublicIdReservation",
+      "description": "Global uniqueness lock mapping a public player ID to its owner UID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID that claimed this public ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of reservation (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile, preferences, and progress scoped strictly to owner UID."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicPlayerProfile" },
+      "description": "Public player profile without PII (no email), readable by authenticated players."
+    },
+    "/public_ids/{publicId}": {
+      "schema": { "$ref": "#/entities/PublicIdReservation" },
+      "description": "Unique public ID reservation documents preventing duplicate IDs."
+    }
+  }
+}

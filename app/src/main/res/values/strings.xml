@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Royal Checkers</string>
+    <string name="menu_title">ROYAL CHECKERS</string>
+    <string name="menu_subtitle">EDIÇÃO CLÁSSICA</string>
+    <string name="btn_sign_in_google">ENTRAR COM GOOGLE</string>
+    <string name="btn_play_guest">JOGAR COMO CONVIDADO</string>
+    <string name="btn_play_championship">JOGAR CAMPEONATO</string>
+    <string name="btn_train">TREINAR</string>
+    <string name="btn_settings">CONFIGURAÇÕES</string>
+    <string name="coming_soon_title">EM BREVE</string>
+</resources>
